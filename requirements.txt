@@ -6,3 +6,6 @@ faiss-cpu
 numpy
 pandas
 python-dotenv
+google-genai==3.9.0
+paddleocr==3.8.0
+paddlepaddle==3.2.2
