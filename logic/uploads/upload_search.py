@@ -22,7 +22,7 @@ def search_uploaded_documents(
     apply_cutoff=True
 ):
 
-    query_tokens = tokenize(question)
+    query_tokens = list(set(tokenize(question)))
 
     if not query_tokens or not chunks or index is None:
         return []
@@ -248,7 +248,7 @@ def search_uploaded_documents(
         ]
 
     # ------------------------------------------------------
-    # PREPARE RESULTS
+    # PREPARE RESULTS WITH EVIDENCE INFORMATION
     # ------------------------------------------------------
 
     results = []
@@ -257,11 +257,46 @@ def search_uploaded_documents(
 
         chunk = chunks[idx]
 
+        chunk_tokens = set(
+            tokenize(
+                chunk.get("text", "")
+            )
+        )
+
+        matched_terms = sorted(
+            set(query_tokens) & chunk_tokens
+        )
+
+        keyword_coverage = (
+            len(matched_terms) / len(query_tokens)
+            if query_tokens
+            else 0.0
+        )
+
+        semantic_score = (
+            semantic_ranks[idx]["raw_score"]
+            if idx in semantic_ranks
+            else 0.0
+        )
+
+        bm25_score = (
+            bm25_ranks[idx]["raw_score"]
+            if idx in bm25_ranks
+            else 0.0
+        )
+
         results.append({
             "text": chunk.get("text", ""),
             "source": chunk.get("source", "Uploaded document"),
             "page": chunk.get("page", "Unknown"),
-            "score": combined_score
+
+            "score": combined_score,
+
+            # Additional retrieval evidence
+            "semantic_score": semantic_score,
+            "bm25_score": bm25_score,
+            "keyword_coverage": keyword_coverage,
+            "matched_terms": matched_terms
         })
 
         if len(results) >= MAX_RESULTS:
