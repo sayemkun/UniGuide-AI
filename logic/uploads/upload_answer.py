@@ -1,5 +1,10 @@
 
+# ==========================================================
+# UPLOADED DOCUMENT ANSWER SERVICE
+# ==========================================================
+
 from ..config import GEMINI_MODEL
+from ..answerability import check_answerability
 
 
 # ==========================================================
@@ -17,7 +22,26 @@ def generate_upload_answer(
         return (
             "I couldn't find relevant information "
             "in your uploaded documents. "
-            "Please try asking another question."
+            "Please try asking another question.",
+            False
+        )
+
+    # ------------------------------------------------------
+    # CHECK WHETHER THE DOCUMENTS CONTAIN AN ANSWER
+    # ------------------------------------------------------
+
+    is_answerable = check_answerability(
+        question,
+        results,
+        client
+    )
+
+    if not is_answerable:
+
+        return (
+            "I couldn't find sufficient information "
+            "to answer this question in your uploaded documents.",
+            False
         )
 
     # ------------------------------------------------------
@@ -30,16 +54,16 @@ def generate_upload_answer(
 
         context += f"""
 Source {i}:
-Document: {result['source']}
-Page: {result['page']}
+Document: {result.get('source', 'Unknown document')}
+Page: {result.get('page', 'Unknown')}
 
 Content:
-{result['text']}
+{result.get('text', '')}
 
 """
 
     # ------------------------------------------------------
-    # GEMINI PROMPT
+    # GENERATE FINAL ANSWER
     # ------------------------------------------------------
 
     prompt = f"""
@@ -57,8 +81,7 @@ IMPORTANT RULES:
 2. Do not use outside knowledge.
 3. Do not invent facts or information.
 4. Do not use information from the university knowledge base.
-5. If the uploaded documents do not contain enough
-   information, clearly say so.
+5. If the information is incomplete, explain what is missing.
 6. Use simple, clear and student-friendly language.
 7. Keep the answer relevant to the question.
 8. Mention the document filename and page number
@@ -86,23 +109,35 @@ YOUR ANSWER:
     # GENERATE RESPONSE
     # ------------------------------------------------------
 
-    response = client.models.generate_content(
-        model=GEMINI_MODEL,
-        contents=prompt
-    )
+    try:
 
-    answer = getattr(
-        response,
-        "text",
-        None
-    )
-
-    if not answer or not answer.strip():
-
-        return (
-            "Sorry, I couldn't generate an answer "
-            "from your uploaded documents. "
-            "Please try again."
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt
         )
 
-    return answer.strip()
+        answer = getattr(
+            response,
+            "text",
+            None
+        )
+
+        if not answer or not answer.strip():
+
+            return (
+                "Sorry, I couldn't generate an answer "
+                "from your uploaded documents. "
+                "Please try again.",
+                True
+            )
+
+        return answer.strip(), True
+
+    except Exception:
+
+        return (
+            "Sorry, I am having trouble generating "
+            "an answer from your uploaded documents. "
+            "Please try again.",
+            True
+        )
