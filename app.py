@@ -275,6 +275,8 @@ if question:
 
         results = []
 
+        answerable = False
+
         source_type = (
             "uploaded"
             if search_mode == "Uploaded Documents"
@@ -399,12 +401,12 @@ if question:
                 try:
 
                     with st.spinner(
-                        "Preparing your answer..."
+                        "Checking information and preparing your answer..."
                     ):
 
                         if source_type == "university":
 
-                            response = generate_answer(
+                            response, answerable = generate_answer(
                                 question,
                                 results,
                                 gemini_client
@@ -412,7 +414,7 @@ if question:
 
                         else:
 
-                            response = generate_upload_answer(
+                            response, answerable = generate_upload_answer(
                                 question,
                                 results,
                                 gemini_client
@@ -427,6 +429,8 @@ if question:
                         "an answer right now. Please try again."
                     )
 
+                    answerable = False
+
                     st.error(response)
 
                     st.caption(
@@ -435,38 +439,40 @@ if question:
 
 
                 # --------------------------------------------------
-                # DISPLAY SOURCES
+                # DISPLAY SOURCES ONLY IF ANSWERABLE
                 # --------------------------------------------------
 
-                st.html("""
-                <div class="source-heading">
-                    📚 Sources & References
-                </div>
-                """)
+                if answerable:
 
-                for result_index, result in enumerate(results):
+                    st.html("""
+                    <div class="source-heading">
+                        📚 Sources & References
+                    </div>
+                    """)
 
-                    source_key = (
-                        f"current_"
-                        f"{active_id}_"
-                        f"{result_index}"
-                    )
+                    for result_index, result in enumerate(results):
 
-                    if source_type == "university":
-
-                        render_source(
-                            result,
-                            question,
-                            source_key
+                        source_key = (
+                            f"current_"
+                            f"{active_id}_"
+                            f"{result_index}"
                         )
 
-                    else:
+                        if source_type == "university":
 
-                        render_uploaded_source(
-                            result,
-                            question,
-                            source_key
-                        )
+                            render_source(
+                                result,
+                                question,
+                                source_key
+                            )
+
+                        else:
+
+                            render_uploaded_source(
+                                result,
+                                question,
+                                source_key
+                            )
 
             else:
 
@@ -509,7 +515,7 @@ if question:
         st.session_state.messages.append({
             "role": "assistant",
             "content": response,
-            "sources": results,
+            "sources": results if answerable else [],
             "question": question,
             "source_type": source_type
         })
