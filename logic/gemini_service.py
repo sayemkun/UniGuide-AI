@@ -1,3 +1,4 @@
+
 # ==========================================================
 # GEMINI AI SERVICE
 # ==========================================================
@@ -17,14 +18,26 @@ from .config import GEMINI_MODEL
 @st.cache_resource
 def load_gemini():
 
-    api_key = os.getenv(
-        "GEMINI_API_KEY"
-    )
+    # First, try loading the API key from .env
+    api_key = os.getenv("GEMINI_API_KEY")
 
+    # If not found, try Streamlit Cloud Secrets
+    if not api_key:
+
+        try:
+            api_key = st.secrets.get(
+                "GEMINI_API_KEY"
+            )
+
+        except Exception:
+            api_key = None
+
+    # Check whether API key exists
     if not api_key:
 
         raise ValueError(
-            "Gemini API key not found. Check your .env file."
+            "Gemini API key not found. "
+            "Check your .env file or Streamlit Secrets."
         )
 
     return genai.Client(
