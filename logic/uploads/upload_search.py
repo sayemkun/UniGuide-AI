@@ -11,14 +11,15 @@ from ..text_processing import tokenize
 
 
 # ==========================================================
-# 1. SEARCH UPLOADED DOCUMENTS
+# 1. SEARCH MULTIPLE UPLOADED DOCUMENTS TOGETHER
 # ==========================================================
 
 def search_uploaded_documents(
     question,
     index,
     chunks,
-    model
+    model,
+    apply_cutoff=True
 ):
 
     query_tokens = tokenize(question)
@@ -228,15 +229,23 @@ def search_uploaded_documents(
     # RELEVANCE CUTOFF
     # ------------------------------------------------------
 
-    best_score = sorted_results[0][1]
+    if apply_cutoff:
 
-    relevance_ratio = (
-        0.60
-        if len(query_tokens) <= 2
-        else RELEVANCE_RATIO
-    )
+        best_score = sorted_results[0][1]
 
-    minimum_score = best_score * relevance_ratio
+        relevance_ratio = (
+            0.60
+            if len(query_tokens) <= 2
+            else RELEVANCE_RATIO
+        )
+
+        minimum_score = best_score * relevance_ratio
+
+        sorted_results = [
+            (idx, score)
+            for idx, score in sorted_results
+            if score >= minimum_score
+        ]
 
     # ------------------------------------------------------
     # PREPARE RESULTS
@@ -245,9 +254,6 @@ def search_uploaded_documents(
     results = []
 
     for idx, combined_score in sorted_results:
-
-        if combined_score < minimum_score:
-            break
 
         chunk = chunks[idx]
 
