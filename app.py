@@ -4,6 +4,8 @@
 # ==========================================================
 
 import streamlit as st
+import faiss
+import numpy as np
 
 from dotenv import load_dotenv
 
@@ -304,23 +306,78 @@ if question:
                         )
                     )
 
+                    # --------------------------------------
+                    # COMBINE ALL UPLOADED DOCUMENTS
+                    # INTO ONE GLOBAL SEARCH INDEX
+                    # --------------------------------------
+
+                    combined_chunks = []
+
+                    document_vectors = []
+
                     for filename, document in current_documents.items():
 
-                        document_results = search_uploaded_documents(
+                        document_index = document.get("index")
+
+                        document_chunks = document.get("chunks", [])
+
+                        if document_index is None or not document_chunks:
+                            continue
+
+                        available_count = min(
+                            document_index.ntotal,
+                            len(document_chunks)
+                        )
+
+                        if available_count <= 0:
+                            continue
+
+                        # Retrieve existing normalized embeddings
+                        vectors = document_index.reconstruct_n(
+                            0,
+                            available_count
+                        )
+
+                        document_vectors.append(
+                            np.asarray(
+                                vectors,
+                                dtype="float32"
+                            )
+                        )
+
+                        combined_chunks.extend(
+                            document_chunks[:available_count]
+                        )
+
+                    # --------------------------------------
+                    # BUILD ONE FAISS INDEX
+                    # --------------------------------------
+
+                    if document_vectors:
+
+                        all_vectors = np.vstack(
+                            document_vectors
+                        )
+
+                        global_index = faiss.IndexFlatIP(
+                            all_vectors.shape[1]
+                        )
+
+                        global_index.add(
+                            all_vectors
+                        )
+
+                        # ----------------------------------
+                        # PERFORM ONE GLOBAL HYBRID SEARCH
+                        # ----------------------------------
+
+                        results = search_uploaded_documents(
                             question,
-                            document["index"],
-                            document["chunks"],
+                            global_index,
+                            combined_chunks,
                             model
                         )
 
-                        results.extend(document_results)
-
-                    results.sort(
-                        key=lambda item: item.get("score", 0),
-                        reverse=True
-                    )
-
-                    results = results[:5]
 
         except Exception as e:
 
