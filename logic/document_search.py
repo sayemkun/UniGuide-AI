@@ -1,3 +1,4 @@
+
 # ==========================================================
 # DOCUMENT SEARCH
 # ==========================================================
@@ -25,9 +26,14 @@ def search_documents(
     bm25_data
 ):
 
-    query_tokens = tokenize(question)
+    query_tokens = list(set(tokenize(question)))
 
-    if not query_tokens or not chunks:
+    if (
+        not query_tokens
+        or not chunks
+        or index is None
+        or bm25_data is None
+    ):
         return []
 
     candidate_count = min(
@@ -215,22 +221,21 @@ def search_documents(
         return []
 
     # ------------------------------------------------------
-    # DYNAMIC RELEVANCE CUTOFF
+    # RELATIVE RELEVANCE CUTOFF
     # ------------------------------------------------------
 
     best_score = sorted_results[0][1]
 
-    question_words = tokenize(question)
-
-    if len(question_words) <= 2:
-        relevance_ratio = 0.60
-    else:
-        relevance_ratio = RELEVANCE_RATIO
+    relevance_ratio = (
+        0.60
+        if len(query_tokens) <= 2
+        else RELEVANCE_RATIO
+    )
 
     minimum_score = best_score * relevance_ratio
 
     # ------------------------------------------------------
-    # PREPARE FINAL SEARCH RESULTS
+    # PREPARE RESULTS WITH EVIDENCE INFORMATION
     # ------------------------------------------------------
 
     results = []
@@ -242,11 +247,47 @@ def search_documents(
 
         chunk = chunks[idx]
 
+        chunk_tokens = set(
+            tokenize(
+                chunk.get("text", "")
+            )
+        )
+
+        matched_terms = sorted(
+            set(query_tokens) & chunk_tokens
+        )
+
+        keyword_coverage = (
+            len(matched_terms) / len(query_tokens)
+            if query_tokens
+            else 0.0
+        )
+
+        semantic_score = (
+            semantic_ranks[idx]["raw_score"]
+            if idx in semantic_ranks
+            else 0.0
+        )
+
+        bm25_score = (
+            bm25_ranks[idx]["raw_score"]
+            if idx in bm25_ranks
+            else 0.0
+        )
+
         results.append({
             "text": chunk.get("text", ""),
             "source": chunk.get("source", "Unknown document"),
             "page": chunk.get("page", "Unknown"),
-            "score": combined_score
+
+            # Existing hybrid ranking score
+            "score": combined_score,
+
+            # Additional retrieval evidence
+            "semantic_score": semantic_score,
+            "bm25_score": bm25_score,
+            "keyword_coverage": keyword_coverage,
+            "matched_terms": matched_terms
         })
 
         if len(results) >= MAX_RESULTS:
