@@ -1,0 +1,26 @@
+
+# Python virtual environments
+.venv/
+.venv-ocr/
+venv/
+env/
+
+# Environment variables and secret keys
+.env
+.env.*
+!.env.example
+.streamlit/secrets.toml
+
+# Python cache files
+__pycache__/
+*.py[cod]
+*.pyo
+
+# Temporary and log files
+*.tmp
+*.log
+
+# Editor and operating system files
+.vscode/
+.DS_Store
+Thumbs.db

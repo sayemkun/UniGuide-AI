@@ -1,0 +1,12 @@
+UniGuide_AI/
+│
+├── data/
+│   └── pdfs/
+│
+├── src/
+│
+├── vector_db/
+│
+├── app.py
+├── build_index.py
+└── requirements.txt
